@@ -70,6 +70,7 @@ async def index(
         error = f"Unexpected error: {exc}"
 
     return templates.TemplateResponse(
+        request,
         "index.html",
         {
             "request": request,
@@ -109,7 +110,7 @@ def tournament_search(
                                       open_only=bool(open)))
     except Exception:
         ctx["error"] = "Tournament listings are temporarily unavailable. Please try again soon."
-    return templates.TemplateResponse("tournaments.html", ctx)
+    return templates.TemplateResponse(request, "tournaments.html", ctx)
 
 
 @app.get("/tournaments/{tid}", response_class=HTMLResponse)
@@ -117,7 +118,7 @@ def tournament_detail(request: Request, tid: str):
     t = tournaments.get(tid)
     if not t:
         raise HTTPException(status_code=404, detail="Tournament not found")
-    return templates.TemplateResponse("tournament.html", {"request": request, "t": t})
+    return templates.TemplateResponse(request, "tournament.html", {"request": request, "t": t})
 
 
 if __name__ == "__main__":
