@@ -2,26 +2,29 @@
 Iterative ranking algorithm for Iowa Basketball.
 
 Scoring:
-  - Win:  WIN_BASE × tier_multiplier × bracket_multiplier
+  - Win:  WIN_BASE × tier_multiplier × bracket_multiplier × (WIN_QUALITY_FLOOR + opponent_quality)
   - Loss: -LOSS_BASE × tier_multiplier × bracket_multiplier × (1 - opponent_quality)
 
 opponent_quality is a value from 0.0 (worst/unknown) to 1.0 (top-ranked).
-A loss to the #1 team incurs zero penalty; a loss to the last-place team
-incurs the full penalty. The quality values are recalculated each iteration
-until convergence.
+Strength of schedule counts both ways: beating the #1 team is worth 1.5× the
+base and beating the last-place team 0.5×; a loss to the #1 team incurs zero
+penalty and a loss to the last-place team the full penalty. The quality values
+are recalculated each iteration, so evenly matched teams can still trade a spot
+or two between passes.
 
 Playing up (opponent is in a higher grade, from the Teams sheet Age Group):
   - Win:  × (1 + PLAY_UP_WIN_BONUS × grades_up)
-  - Loss: opponent_quality is at least PLAY_UP_LOSS_CREDIT × grades_up
-          (capped at 1.0), so the penalty is at most halved per grade up.
+  - Both: opponent_quality is at least PLAY_UP_QUALITY × grades_up (capped at
+          1.0), so one grade up counts as at least an average opponent.
 Older opponents aren't in the grade being ranked, so without this they would
-count as quality 0.0 and a loss to them would get the full penalty.
+count as quality 0.0: a cheap win, or a loss with the full penalty.
 """
 
 WIN_BASE = 100.0
 LOSS_BASE = 35.0
+WIN_QUALITY_FLOOR = 0.5
 PLAY_UP_WIN_BONUS = 0.25
-PLAY_UP_LOSS_CREDIT = 0.5
+PLAY_UP_QUALITY = 0.5
 ITERATIONS = 25
 MIN_GAMES = 2
 
@@ -123,10 +126,11 @@ def _game_score(result: str, tier: str, bracket: str, opp_quality: float,
     tier_m = TIER_MULT.get(tier, 1.0)
     bracket_m = BRACKET_MULT.get(bracket, 1.0)
     up = max(grades_up, 0)
+    quality = max(opp_quality, min(1.0, PLAY_UP_QUALITY * up))
     if result == "W":
-        return WIN_BASE * tier_m * bracket_m * (1.0 + PLAY_UP_WIN_BONUS * up)
+        return (WIN_BASE * tier_m * bracket_m * (WIN_QUALITY_FLOOR + quality)
+                * (1.0 + PLAY_UP_WIN_BONUS * up))
     # Loss — penalty is reduced when the opponent is highly ranked or older
-    quality = max(opp_quality, min(1.0, PLAY_UP_LOSS_CREDIT * up))
     return -(LOSS_BASE * tier_m * bracket_m * (1.0 - quality))
 
 
